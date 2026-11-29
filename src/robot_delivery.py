@@ -1,15 +1,20 @@
 import argparse
-import tkinter as tk
-from PIL import Image, ImageDraw, ImageTk
+try:
+    import tkinter as tk
+    from PIL import ImageTk
+except ImportError:  # headless (Docker): training and evaluation do not need a window
+    tk = None
+    ImageTk = None
+from PIL import Image, ImageDraw
 import torch
 import torch.nn as nn
 import random
 from collections import deque
 from pathlib import Path
-PROJECT_DIR = Path(__file__).resolve().parent
+PROJECT_DIR = Path(__file__).resolve().parent.parent
 MODEL_PATHS = {
-    "small": PROJECT_DIR / "small_dqn.pth",
-    "deep": PROJECT_DIR / "deep_dqn.pth",
+    "small": PROJECT_DIR / "models" / "small_dqn.pth",
+    "deep": PROJECT_DIR / "models" / "deep_dqn.pth",
 }
 
 # Game settings
@@ -161,7 +166,7 @@ class TrainingEnv:
     
 class RobotDelivery:
     def __init__(self):
-        with Image.open(PROJECT_DIR / "robot-delivery.jpg") as source:
+        with Image.open(PROJECT_DIR / "assets" / "robot-delivery.jpg") as source:
             artwork = source.convert("RGB")
 
         self.window = tk.Tk()
