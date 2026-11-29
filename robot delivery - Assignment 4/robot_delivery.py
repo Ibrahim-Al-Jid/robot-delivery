@@ -62,6 +62,16 @@ class DeepDQNNetwork(nn.Module):
     def forward(self, state):
         return self.network(state)
 
+# Free starting cells: everything except walls, BOX and DROP.
+FREE_CELLS = [
+    (r, c)
+    for r in range(SIZE)
+    for c in range(SIZE)
+    if (r, c) not in WALLS
+    and (r, c) not in (PICKUP, DELIVERY)
+]
+
+
 class TrainingEnv:
 
     ACTIONS = [
@@ -72,13 +82,7 @@ class TrainingEnv:
     ]
 
     def __init__(self):
-        self.free_cells = [
-            (r, c)
-            for r in range(SIZE)
-            for c in range(SIZE)
-            if (r, c) not in WALLS
-            and (r, c) not in (PICKUP, DELIVERY)
-        ]
+        self.free_cells = FREE_CELLS
         self.reset()
 
     def reset(self):
@@ -250,10 +254,12 @@ class RobotDelivery:
         self.ai_job = None
         self.ai_running = False
 
-        self.robot = (5, 5)
+        # Same rule as the training env and the presentation:
+        # the robot starts from a randomly selected free cell.
+        self.robot = random.choice(FREE_CELLS)
         self.carrying = False
         self.steps = 0
-        self.reward = 0
+        self.reward = 0.0
         self.finished = False
         self.message = "Go to the pink BOX!"
         self.draw()
@@ -277,6 +283,10 @@ class RobotDelivery:
             self.move(dr, dc)
 
     def move(self, dr, dc):
+        # One move under the same reward function the DQN trains on
+        # (TrainingEnv.step / presentation slide 8):
+        # -1 per move, -2 extra for an invalid move, +/-0.5 distance
+        # shaping, +20 pickup, +100 delivery, -10 timeout.
         if self.finished:
             return
 
@@ -284,7 +294,7 @@ class RobotDelivery:
         new_position = (r + dr, c + dc)
 
         self.steps += 1
-        self.reward -= 1
+        reward = -1.0
 
         if (
             new_position[0] < 0
@@ -293,26 +303,40 @@ class RobotDelivery:
             or new_position[1] >= SIZE
             or new_position in WALLS
         ):
-            self.reward -= 2
+            reward -= 2.0
             self.message = "Obstacle! Try another direction."
 
         else:
+            target = DELIVERY if self.carrying else PICKUP
+            old_distance = abs(r - target[0]) + abs(c - target[1])
+            new_distance = (
+                abs(new_position[0] - target[0])
+                + abs(new_position[1] - target[1])
+            )
+            reward += 0.5 * (old_distance - new_distance)
+
             self.robot = new_position
             self.message = "Keep moving!"
 
             if self.robot == PICKUP and not self.carrying:
                 self.carrying = True
-                self.reward += 20
+                reward += 20.0
                 self.message = "Package collected! Go to DROP."
 
             elif self.robot == DELIVERY and self.carrying:
-                self.reward += 100
+                reward += 100.0
                 self.finished = True
-                self.message = "SUCCESS! Package delivered!"
+                self.message = (
+                    f"SUCCESS! Delivered in {self.steps} steps "
+                    f"for {self.reward + reward:g} stars!"
+                )
+
+        self.reward += reward
 
         if self.steps >= MAX_STEPS and not self.finished:
             self.finished = True
-            self.message = "GAME OVER! Too many steps."
+            self.reward -= 10.0
+            self.message = "GAME OVER! Too many steps. (-10)"
 
         self.draw()
 
@@ -428,7 +452,7 @@ class RobotDelivery:
         )
         self.canvas.create_text(
             self._px(1105), self._px(174),
-            text=f"{self.reward} ★",
+            text=f"{self.reward:g} ★",
             font=("Segoe UI", -max(10, self._px(30)), "bold"),
             fill="#FFD54F", tags="live",
         )

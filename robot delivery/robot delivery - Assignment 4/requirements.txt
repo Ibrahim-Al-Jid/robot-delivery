@@ -1,3 +1,0 @@
-Pillow>=9.1
-torch>=2.6
-matplotlib>=3.7

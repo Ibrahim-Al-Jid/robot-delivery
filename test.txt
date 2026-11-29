@@ -1,3 +1,0 @@
-cd /d "D:\First_Semester\Reinforcement Learning\Material\tasks\Assignment_4_Final.zip\robot delivery"
-py -m pip install -r requirements.txt
-py robot_delivery.py
