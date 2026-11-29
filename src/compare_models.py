@@ -2,7 +2,7 @@ import csv
 from pathlib import Path
 import matplotlib.pyplot as plt
 
-results = Path(__file__).resolve().parent / "results"
+results = Path(__file__).resolve().parent.parent / "results"
 
 def load_data(filename):
     with open(results / filename, newline="", encoding="utf-8") as file:
